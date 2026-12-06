@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AR-KAS — Kalender Aksi Norma (SDN 05 Cicalengka)</title>
+
+<!-- Library Font, Icon, dan QR Generator -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!-- Library WebAR (A-Frame + MindAR) -->
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+<style>
+  :root {
+    --primary: #0284C7;
+    --primary-dark: #0369A1;
+    --primary-light: #E0F2FE;
+    --accent: #F59E0B;
+    --accent-light: #FEF3C7;
+    --success: #059669;
+    --success-light: #D1FAE5;
+    --danger: #DC2626;
+    --danger-light: #FEE2E2;
+    --text-main: #0F172A;
+    --text-muted: #475569;
+    --border-color: #CBD5E1;
+    --font-display: 'Fredoka', cursive, sans-serif;
+    --font-body: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    color: var(--text-main);
+    background-color: #F1F5F9;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .hidden { display: none !important; }
+
+  /* ================= MODE 1: KALENDER CETAK ================= */
+  #calendar-mode {
+    max-width: 1050px;
+    margin: 24px auto;
+    padding: 0 16px;
+  }
+
+  .toolbar {
+    background: #FFFFFF;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .toolbar-info h2 {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    color: var(--primary-dark);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toolbar-info p { font-size: 0.85rem; color: var(--text-muted); margin-top: 2px; }
+
+  .btn-print {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: white;
+    border: none;
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  }
+
+  .paper-sheet {
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    border: 1px solid #E2E8F0;
+  }
+
+  .cal-header {
+    background: linear-gradient(135deg, #0369A1 0%, #0284C7 60%, #0EA5E9 100%);
+    color: white;
+    padding: 22px 26px;
+    border-radius: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+
+  .cal-title-box h1 { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.2; }
+  .cal-title-box .subtitle { font-size: 0.92rem; opacity: 0.92; margin-top: 4px; }
+
+  .student-meta {
+    background: rgba(255, 255, 255, 0.16);
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    min-width: 250px;
+    font-size: 0.88rem;
+  }
+  .student-meta div { margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+  .student-meta div:last-child { margin-bottom: 0; }
+  .line-fill { border-bottom: 1.5px dashed rgba(255, 255, 255, 0.85); flex: 1; min-width: 120px; }
+
+  .cal-guide {
+    background: #F0F9FF;
+    border: 1.5px solid #BAE6FD;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    color: #0369A1;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cal-table { width: 100%; border-collapse: collapse; border: 2px solid #94A3B8; }
+  .cal-table th {
+    background: #1E293B;
+    color: #FFFFFF;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 12px 10px;
+    border: 1.5px solid #475569;
+  }
+  .cal-table td {
+    border: 1.5px solid #94A3B8;
+    padding: 12px;
+    vertical-align: middle;
+    background: #FFFFFF;
+  }
+  .cal-table tr:nth-child(even) td { background: #F8FAFC; }
+
+  .col-hari { width: 115px; text-align: center; }
+  .day-badge { display: inline-block; font-size: 0.68rem; font-weight: 800; color: var(--primary); background: var(--primary-light); padding: 2px 8px; border-radius: 99px; margin-bottom: 4px; }
+  .day-name { font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; color: var(--text-main); }
+
+  .misi-title { font-weight: 800; font-size: 0.95rem; color: var(--text-main); margin-bottom: 3px; }
+  .misi-desc { font-size: 0.83rem; color: var(--text-muted); line-height: 1.4; }
+
+  .col-check { width: 72px; text-align: center; }
+  .print-checkbox { width: 28px; height: 28px; border: 2.5px solid #64748B; border-radius: 6px; display: inline-block; background: #FFFFFF; }
+
+  .col-paraf { width: 140px; text-align: center; }
+  .paraf-box { height: 54px; border-bottom: 1.5px dashed #94A3B8; margin-bottom: 4px; }
+  .paraf-label { font-size: 0.7rem; color: #64748B; }
+
+  .col-qr { width: 115px; text-align: center; }
+  .qr-wrapper {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    background: #FFFFFF;
+    padding: 6px;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 8px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .qr-code-box { width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; }
+  .qr-code-box img, .qr-code-box canvas { width: 78px !important; height: 78px !important; }
+  .qr-caption { font-size: 0.65rem; font-weight: 800; color: var(--primary-dark); margin-top: 4px; text-transform: uppercase; }
+
+  /* ================= MODE 2A: KAMERA WEBAR (FASE 1) ================= */
+  #ar-camera-mode {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 100;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .ar-top-hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    z-index: 200;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(8px);
+    color: white;
+    padding: 14px 16px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ar-hud-badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #0F172A;
+    font-weight: 800;
+    font-size: 0.72rem;
+    padding: 3px 10px;
+    border-radius: 99px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .ar-hud-title { font-family: var(--font-display); font-size: 1.05rem; line-height: 1.25; }
+  .ar-hud-status {
+    font-size: 0.8rem;
+    color: #BAE6FD;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ar-reticle {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 260px;
+    height: 150px;
+    border: 3px dashed rgba(56, 189, 248, 0.9);
+    border-radius: 18px;
+    z-index: 150;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px;
+    background: rgba(2, 132, 199, 0.14);
+    color: white;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+  }
+
+  .ar-bottom-hud {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    z-index: 200;
+    background: rgba(255, 255, 255, 0.97);
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.4);
+    border: 2px solid var(--primary);
+  }
+  .ar-misi-text {
+    font-size: 0.88rem;
+    color: var(--text-main);
+    margin-bottom: 12px;
+    background: #F0F9FF;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border-left: 4px solid var(--primary);
+  }
+  .ar-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    color: var(--text-main);
+  }
+  .ar-check-row input { width: 22px; height: 22px; accent-color: var(--success); }
+
+  .btn-ar-next {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 12px;
+    background: var(--success);
+    color: white;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-ar-next:disabled { background: #94A3B8; cursor: not-allowed; }
+
+  .btn-fallback-ar {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    z-index: 190;
+    background: rgba(15, 23, 42, 0.8);
+    color: #E2E8F0;
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 8px 14px;
+    border-radius: 99px;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  /* ================= MODE 2B: KUIS & PENGUATAN LAYAR PENUH ================= */
+  #quiz-mode {
+    min-height: 100vh;
+    background: linear-gradient(160deg, #E0F2FE 0%, #F0FDF4 50%, #FEF3C7 100%);
+    padding: 20px 16px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 300;
+  }
+
+  .app-container { width: 100%; max-width: 480px; }
+
+  .app-topbar {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: white;
+    border-radius: 18px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
+  }
+  .app-topbar-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .app-badge { background: rgba(255, 255, 255, 0.2); padding: 4px 12px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .app-title { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.3; }
+
+  .app-card {
+    background: #FFFFFF;
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+  }
+  .phase-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 99px;
+    margin-bottom: 14px;
+    background: var(--accent-light);
+    color: #B45309;
+  }
+  .phase-tag.concept { background: var(--success-light); color: #065F46; }
+
+  .quiz-question { font-weight: 700; font-size: 1rem; color: var(--text-main); margin-bottom: 14px; line-height: 1.5; }
+  .option-btn {
+    width: 100%;
+    text-align: left;
+    background: #F8FAFC;
+    border: 2px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    font-family: var(--font-body);
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-main);
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .option-letter {
+    background: #E2E8F0;
+    color: var(--text-main);
+    font-weight: 800;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.8rem;
+  }
+  .option-btn.correct { background: var(--success-light); border-color: var(--success); color: #065F46; }
+  .option-btn.correct .option-letter { background: var(--success); color: white; }
+  .option-btn.wrong { background: var(--danger-light); border-color: var(--danger); color: #991B1B; }
+  .option-btn.wrong .option-letter { background: var(--danger); color: white; }
+
+  .feedback-box { margin-top: 14px; padding: 14px 16px; border-radius: 14px; font-size: 0.88rem; line-height: 1.5; }
+  .feedback-box.correct { background: #ECFDF5; border: 1.5px solid #A7F3D0; color: #065F46; }
+  .feedback-box.wrong { background: #FEF2F2; border: 1.5px solid #FECACA; color: #991B1B; }
+
+  .concept-card {
+    background: linear-gradient(135deg, #F0FDF4 0%, #DCFCE7 100%);
+    border: 1.5px solid #86EFAC;
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .concept-card h4 { font-family: var(--font-display); color: #166534; font-size: 1.05rem; margin-bottom: 8px; }
+  .concept-card p { font-size: 0.9rem; color: #14532D; line-height: 1.6; }
+
+  .reward-banner {
+    text-align: center;
+    background: #FFFBEB;
+    border: 2px dashed #F59E0B;
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .reward-stars { font-size: 1.8rem; color: #F59E0B; margin-bottom: 6px; }
+
+  .btn-app {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 14px;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    color: white;
+  }
+
+  /* ================= CSS KHUSUS PRINT ================= */
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    body { background: #FFFFFF !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .no-print { display: none !important; }
+    #calendar-mode { max-width: 100%; margin: 0; padding: 0; }
+    .paper-sheet { box-shadow: none; border: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== 1. KALENDER FISIK (CETAK) ==================== -->
+<div id="calendar-mode" class="hidden">
+  <div class="toolbar no-print">
+    <div class="toolbar-info">
+      <h2><i class="ph-fill ph-printer"></i> Mode Cetak Kalender Fisik AR-KAS</h2>
+      <p>QR Code otomatis mengarah ke alamat web ini. Cetak atau Simpan sebagai PDF (A4 Landscape).</p>
+    </div>
+    <button class="btn-print" onclick="window.print()">
+      <i class="ph-bold ph-printer"></i> Cetak / Simpan PDF
+    </button>
+  </div>
+
+  <div class="paper-sheet">
+    <header class="cal-header">
+      <div class="cal-title-box">
+        <h1>KALENDER AKSI NORMA (AR-KAS)</h1>
+        <div class="subtitle">Materi: Mempraktikkan Norma di Lingkunganku • SDN 05 Cicalengka</div>
+      </div>
+      <div class="student-meta">
+        <div><span>Nama Siswa :</span><span class="line-fill"></span></div>
+        <div><span>Kelas / No :</span><span class="line-fill"></span></div>
+      </div>
+    </header>
+
+    <div class="cal-guide">
+      <i class="ph-fill ph-sparkle" style="font-size: 1.4rem;"></i>
+      <div>
+        <strong>Petunjuk Penggunaan:</strong> (1) Praktikkan misi kebaikan setiap hari; (2) Centang & minta <strong>Paraf Saksi Mata (Orang Tua/Wali)</strong>; (3) Pindai <strong>QR AR</strong> dengan HP lalu arahkan kamera ke <strong>Judul Kalender di atas</strong> untuk memunculkan objek 3D & misi AR!
+      </div>
+    </div>
+
+    <table class="cal-table">
+      <thead>
+        <tr>
+          <th class="col-hari">Hari</th>
+          <th>Misi Praktik Norma Harian (Moral Action)</th>
+          <th class="col-check">Ceklis</th>
+          <th class="col-paraf">Paraf Saksi Mata<br><span style="font-weight:400; font-size:0.72rem;">(Orang Tua/Wali)</span></th>
+          <th class="col-qr">QR AR</th>
+        </tr>
+      </thead>
+      <tbody id="calendar-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== 2A. KAMERA WEBAR (FASE 1) ==================== -->
+<div id="ar-camera-mode" class="hidden">
+  <div class="ar-top-hud">
+    <span class="ar-hud-badge" id="ar-day-badge">MISI HARI SENIN</span>
+    <div class="ar-hud-title" id="ar-mission-title">Judul Misi</div>
+    <div class="ar-hud-status" id="ar-scan-status">
+      <i class="ph-bold ph-scan"></i> Arahkan kamera ke bagian Judul Atas Kalender!
+    </div>
+  </div>
+
+  <div class="ar-reticle" id="ar-reticle">
+    <i class="ph-bold ph-corners-out" style="font-size: 2rem; margin-bottom: 6px; color: #38BDF8;"></i>
+    Paskan kotak judul<br>"KALENDER AKSI NORMA" di sini
+  </div>
+
+  <div id="ar-scene-container"></div>
+
+  <div class="ar-bottom-hud hidden" id="ar-bottom-hud">
+    <div class="ar-misi-text" id="ar-mission-desc">Deskripsi misi...</div>
+    <label class="ar-check-row">
+      <input type="checkbox" id="ar-check-input">
+      <span>Saya sudah mempraktikkan misi hari ini!</span>
+    </label>
+    <button class="btn-ar-next" id="btn-ar-to-quiz" disabled>
+      Lanjut ke Kuis Berpikir Kritis <i class="ph-bold ph-arrow-right"></i>
+    </button>
+  </div>
+
+  <button class="btn-fallback-ar" id="btn-skip-scan">Tampilkan Kartu Misi Manual</button>
+</div>
+
+<!-- ==================== 2B. KUIS & PENGUATAN KONSEP ==================== -->
+<div id="quiz-mode" class="hidden">
+  <div class="app-container">
+    <div class="app-topbar">
+      <div class="app-topbar-row">
+        <span class="app-badge" id="app-day-badge">HARI KE-1</span>
+        <span class="app-badge"><i class="ph-fill ph-sparkle"></i> AR-KAS</span>
+      </div>
+      <div class="app-title" id="app-mission-title">Judul Misi</div>
+    </div>
+
+    <!-- FASE 2: KUIS -->
+    <div id="phase-2" class="app-card">
+      <div class="phase-tag"><i class="ph-fill ph-brain"></i> Fase 2 • Kuis Berpikir Kritis</div>
+      <div class="quiz-question" id="app-quiz-question">Pertanyaan studi kasus...</div>
+      <div id="quiz-options-container"></div>
+      <div id="quiz-feedback" class="feedback-box hidden"></div>
+      <button id="btn-to-phase3" class="btn-app hidden">
+        Lihat Penguatan Konsep <i class="ph-bold ph-lightbulb"></i>
+      </button>
+    </div>
+
+    <!-- FASE 3: PENGUATAN KONSEP -->
+    <div id="phase-3" class="app-card hidden">
+      <div class="phase-tag concept"><i class="ph-fill ph-book-open-text"></i> Fase 3 • Penguatan Konsep</div>
+      <div class="concept-card">
+        <h4><i class="ph-fill ph-seal-check"></i> Tahukah Kamu?</h4>
+        <p id="app-concept-text">Penjelasan makna norma...</p>
+      </div>
+      <div class="reward-banner">
+        <div class="reward-stars">
+          <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
+        </div>
+        <h3 style="font-family:var(--font-display); color:#B45309;">Hebat! Misi Hari Ini Tuntas!</h3>
+        <p style="font-size:0.83rem; color:#92400E; margin-top:4px;">Jangan lupa minta tanda tangan saksi mata (Orang Tua/Wali) di kalender fisikmu ya!</p>
+      </div>
+      <button class="btn-app" onclick="window.location.href = window.location.pathname">
+        <i class="ph-bold ph-calendar"></i> Lihat Kalender Utama
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // DATA LENGKAP 7 HARI MISI NORMA
+  const MISSIONS_DATA = [
+    {
+      hari: "Senin", hariKe: "HARI KE-1",
+      judul: "Mendirikan Ibadah Tepat Waktu & Berdoa Sebelum Belajar",
+      misi: "Melaksanakan ibadah sesuai keyakinan tepat pada waktunya serta berdoa dengan khusyuk sebelum memulai aktivitas belajar.",
+      tanya: "Rina ingin segera bermain gim bersama teman-temannya, padahal waktu ibadah sudah tiba. Apa tindakan paling tepat sesuai norma agama?",
+      opsiA: "Menunda ibadah sampai selesai bermain agar tidak mengecewakan teman.",
+      opsiB: "Beribadah tepat waktu terlebih dahulu, lalu bermain setelah selesai.",
+      opsiC: "Beribadah dengan terburu-buru tanpa kekhusyukan agar cepat selesai.",
+      benar: "B",
+      alasan: "Tepat sekali! Norma agama mengajarkan kita mendahulukan kewajiban ibadah dengan khusyuk sebelum melakukan aktivitas hiburan.",
+      konsep: "Ini merupakan wujud Norma Agama. Norma agama bersumber dari Tuhan Yang Maha Esa dan menjadi pedoman utama membentuk pribadi yang beriman serta disiplin."
+    },
+    {
+      hari: "Selasa", hariKe: "HARI KE-2",
+      judul: "Mengucapkan Salam & Mencium Tangan Orang Tua Saat Berpamitan",
+      misi: "Sebelum berangkat ke sekolah atau keluar rumah, ucapkan salam dengan ramah dan cium tangan ayah/ibu dengan penuh rasa hormat.",
+      tanya: "Budi terburu-buru berangkat ke sekolah karena takut terlambat, sehingga langsung keluar rumah tanpa berpamitan. Bagaimana dampak sikap Budi?",
+      opsiA: "Membuat orang tua khawatir dan melanggar tata krama sopan santun.",
+      opsiB: "Tidak masalah karena tujuan Budi baik agar tidak terlambat.",
+      opsiC: "Membuat Budi terlihat lebih mandiri dan dewasa di depan teman.",
+      benar: "A",
+      alasan: "Benar! Berpamitan adalah bentuk penghormatan kepada orang tua sekaligus memberi ketenangan hati bagi mereka.",
+      konsep: "Berpamitan dan mencium tangan orang tua adalah bagian dari Norma Kesopanan. Norma ini menjaga keharmonisan dan rasa saling menghargai dalam keluarga."
+    },
+    {
+      hari: "Rabu", hariKe: "HARI KE-3",
+      judul: "Mematuhi Aturan Lalu Lintas & Mengenakan Helm Saat Dibonceng",
+      misi: "Selalu memakai helm standar SNI dengan tali terkunci rapat saat dibonceng sepeda motor menuju sekolah serta mematuhi rambu lalu lintas.",
+      tanya: "Ayah mengajak Andi ke warung dekat rumah naik motor. Ayah bilang tidak perlu pakai helm karena jaraknya dekat. Apa sebaiknya yang dilakukan Andi?",
+      opsiA: "Ikut saja tanpa helm karena jarak ke warung memang dekat.",
+      opsiB: "Mengingatkan ayah dengan sopan bahwa memakai helm tetap wajib demi keselamatan.",
+      opsiC: "Menolak diajak pergi sambil marah kepada ayah.",
+      benar: "B",
+      alasan: "Hebat! Kecelakaan bisa terjadi kapan saja, termasuk di jarak dekat. Mengingatkan dengan sopan menunjukkan kesadaran hukum dan rasa sayang.",
+      konsep: "Aturan lalu lintas dan pemakaian helm termasuk dalam Norma Hukum. Norma ini bersifat tegas, memaksa, dan dibuat untuk melindungi keselamatan seluruh warga negara."
+    },
+    {
+      hari: "Kamis", hariKe: "HARI KE-4",
+      judul: "Berani Meminta Maaf dengan Tulus Saat Melakukan Kelalaian",
+      misi: "Segera mengakui kesalahan dan meminta maaf dengan tulus kepada orang tua atau saudara ketika lupa merapikan barang atau menumpahkan air.",
+      tanya: "Siti tidak sengaja menjatuhkan gelas milik kakaknya hingga pecah, dan tidak ada orang yang melihat. Sikap jujur apa yang harus diambil Siti?",
+      opsiA: "Menyembunyikan pecahan gelas agar tidak dimarahi kakak.",
+      opsiB: "Menuduh adik kecil yang sedang bermain di dekat dapur.",
+      opsiC: "Mengaku jujur kepada kakak, meminta maaf, dan membantu membersihkannya.",
+      benar: "C",
+      alasan: "Luar biasa! Kejujuran berasal dari suara hati nurani. Mengaku kesalahan jauh lebih terhormat daripada menutupinya dengan kebohongan.",
+      konsep: "Kejujuran dan keberanian mengakui kesalahan bersumber dari Norma Kesusilaan, yaitu aturan hidup yang berasal dari bisikan hati nurani manusia."
+    },
+    {
+      hari: "Jumat", hariKe: "HARI KE-5",
+      judul: "Berbagi Makanan dengan Adik/Teman Tanpa Diminta",
+      misi: "Menyisihkan sebagian bekal atau jajanan dengan ikhlas untuk dibagikan kepada adik di rumah atau teman di sekolah tanpa menunggu diminta.",
+      tanya: "Saat jam istirahat, Dodi melihat teman sebangkunya murung karena lupa membawa bekal. Apa tindakan empati yang sesuai dengan norma kemanusiaan?",
+      opsiA: "Makan bekal sendiri dengan lahap agar teman tidak meminta.",
+      opsiB: "Menawarkan sebagian bekal kepada teman dengan ramah dan tulus.",
+      opsiC: "Mengejek teman karena pelupa tidak membawa bekal dari rumah.",
+      benar: "B",
+      alasan: "Sangat terpuji! Empati mendorong kita untuk peduli pada kesulitan orang lain dan berbagi kebahagiaan secara tulus.",
+      konsep: "Sikap peduli dan berbagi merupakan wujud Norma Kesusilaan. Hati nurani manusia selalu mengajak kita berbuat baik dan menolong sesama."
+    },
+    {
+      hari: "Sabtu", hariKe: "HARI KE-6",
+      judul: "Mengantre dengan Tertib & Berbicara Santun kepada Orang Lebih Tua",
+      misi: "Membiasakan berdiri antre dengan sabar saat di tempat umum serta menggunakan bahasa yang lembut dan sopan kepada orang yang lebih tua.",
+      tanya: "Di kantin sekolah, antrean cukup panjang padahal bel masuk hampir berbunyi. Seorang teman mengajakmu menyelak antrean paling depan. Apa keputusanmu?",
+      opsiA: "Menolak ajakan teman dan tetap mengantre sesuai urutan dengan sabar.",
+      opsiB: "Ikut menyelak antrean mumpung penjaga kantin tidak memperhatikan.",
+      opsiC: "Menitipkan uang kepada teman agar ia saja yang menyelak antrean.",
+      benar: "A",
+      alasan: "Tepat! Menghargai hak orang lain yang datang lebih dulu adalah ciri warga negara yang beradab dan taat aturan.",
+      konsep: "Budaya antre dan berbicara santun mencerminkan Norma Kesopanan. Norma ini lahir dari pergaulan masyarakat demi menciptakan ketertiban bersama."
+    },
+    {
+      hari: "Minggu", hariKe: "HARI KE-7",
+      judul: "Membuang Sampah pada Tempatnya & Menjaga Kebersihan Lingkungan",
+      misi: "Memilah dan membuang sampah pada tempatnya serta ikut merapikan halaman rumah bersama keluarga di hari libur.",
+      tanya: "Setelah jajan di taman kota, kamu tidak langsung menemukan tempat sampah di dekat bangku tempatmu duduk. Apa yang paling bijak dilakukan?",
+      opsiA: "Meletakkan bungkus jajanan di bawah bangku taman agar tidak terlihat.",
+      opsiB: "Membuangnya ke selokan taman agar terbawa aliran air.",
+      opsiC: "Menyimpan bungkus jajanan di saku/tas sampai menemukan tempat sampah.",
+      benar: "C",
+      alasan: "Keren sekali! Menjaga fasilitas umum tetap bersih adalah tanggung jawab setiap warga untuk mencegah banjir dan penyakit.",
+      konsep: "Menjaga kebersihan lingkungan memadukan Norma Kesopanan dan Norma Hukum (peraturan daerah tentang ketertiban dan kebersihan lingkungan)."
+    }
+  ];
+
+  // AMBIL PARAMETER URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const paramHari = urlParams.get('hari');
+
+  if (!paramHari) {
+    // JIKA DIBUKA TANPA PARAMETER -> TAMPILKAN KALENDER CETAK + AUTO QR
+    document.getElementById('calendar-mode').classList.remove('hidden');
+    renderPrintableCalendar();
+  } else {
+    // JIKA DIBUKA DARI SCAN QR -> TAMPILKAN KAMERA WEBAR
+    const mission = MISSIONS_DATA.find(m => m.hari.toLowerCase() === paramHari.toLowerCase()) || MISSIONS_DATA[0];
+    initWebARMode(mission);
+  }
+
+  // FUNGSI RENDER KALENDER CETAK + QR CODE OTOMATIS
+  function renderPrintableCalendar() {
+    const tbody = document.getElementById('calendar-tbody');
+    const baseUrl = window.location.origin + window.location.pathname;
+
+    MISSIONS_DATA.forEach((item, index) => {
+      const targetUrl = `${baseUrl}?hari=${encodeURIComponent(item.hari)}`;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="col-hari">
+          <div class="day-badge">${item.hariKe}</div>
+          <div class="day-name">${item.hari}</div>
+        </td>
+        <td>
+          <div class="misi-title">${item.judul}</div>
+          <div class="misi-desc">${item.misi}</div>
+        </td>
+        <td class="col-check"><div class="print-checkbox"></div></td>
+        <td class="col-paraf"><div class="paraf-box"></div><div class="paraf-label">Paraf Orang Tua</div></td>
+        <td class="col-qr">
+          <a href="${targetUrl}" class="qr-wrapper" title="Klik untuk simulasi scan">
+            <div class="qr-code-box" id="qrcode-${index}"></div>
+            <div class="qr-caption">Scan AR</div>
+          </a>
+        </td>
+      `;
+      tbody.appendChild(tr);
+
+      new QRCode(document.getElementById(`qrcode-${index}`), {
+        text: targetUrl,
+        width: 128,
+        height: 128,
+        colorDark: "#0F172A",
+        colorLight: "#FFFFFF",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    });
+  }
+
+  // FUNGSI INISIALISASI KAMERA WEBAR (MINDAR + A-FRAME)
+  function initWebARMode(mission) {
+    document.getElementById('ar-camera-mode').classList.remove('hidden');
+    document.getElementById('ar-day-badge').textContent = `${mission.hariKe} • ${mission.hari.toUpperCase()}`;
+    document.getElementById('ar-mission-title').textContent = mission.judul;
+    document.getElementById('ar-mission-desc').textContent = mission.misi;
+
+    const container = document.getElementById('ar-scene-container');
+    container.innerHTML = `
+      <a-scene mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no;" color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+        <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+        <a-entity id="kalender-target" mindar-image-target="targetIndex: 0">
+          <!-- Papan Kartu Misi 3D Melayang di Atas Kalender -->
+          <a-plane color="#0284C7" position="0 0.15 0.05" height="0.55" width="1.15" opacity="0.95"></a-plane>
+          <a-plane color="#FFFFFF" position="0 0.15 0.06" height="0.48" width="1.08"></a-plane>
+          
+          <!-- Teks Judul & Misi AR -->
+          <a-text value="MISI ${mission.hari.toUpperCase()}" color="#0369A1" align="center" position="0 0.31 0.08" width="1.6" font="roboto"></a-text>
+          <a-text value="${mission.judul}" color="#0F172A" align="center" position="0 0.16 0.08" width="0.95" wrap-count="28" font="roboto"></a-text>
+          <a-text value="Centang misi di bawah jika sudah selesai!" color="#059669" align="center" position="0 -0.01 0.08" width="1.1" font="roboto"></a-text>
+
+          <!-- Objek 3D Medali/Kristal Berputar di Atas Papan -->
+          <a-octahedron color="#F59E0B" radius="0.14" position="0 0.62 0.15"
+            animation="property: rotation; to: 0 360 0; loop: true; dur: 3500; easing: linear">
+          </a-octahedron>
+        </a-entity>
+      </a-scene>
+    `;
+
+    const targetEntity = document.getElementById('kalender-target');
+    const bottomHud = document.getElementById('ar-bottom-hud');
+    const reticle = document.getElementById('ar-reticle');
+    const statusText = document.getElementById('ar-scan-status');
+    const skipBtn = document.getElementById('btn-skip-scan');
+
+    targetEntity.addEventListener('targetFound', () => {
+      reticle.classList.add('hidden');
+      skipBtn.classList.add('hidden');
+      bottomHud.classList.remove('hidden');
+      statusText.innerHTML = `<i class="ph-fill ph-check-circle" style="color:#4ADE80;"></i> Kalender terdeteksi! Objek 3D AR muncul di atas kertas.`;
+    });
+
+    skipBtn.addEventListener('click', () => {
+      reticle.classList.add('hidden');
+      skipBtn.classList.add('hidden');
+      bottomHud.classList.remove('hidden');
+      statusText.innerHTML = `<i class="ph-fill ph-info" style="color:#FBBF24;"></i> Mode kartu misi manual aktif.`;
+    });
+
+    const checkInput = document.getElementById('ar-check-input');
+    const btnToQuiz = document.getElementById('btn-ar-to-quiz');
+
+    checkInput.addEventListener('change', (e) => {
+      btnToQuiz.disabled = !e.target.checked;
+    });
+
+    btnToQuiz.addEventListener('click', () => {
+      const sceneEl = document.querySelector('a-scene');
+      if (sceneEl && sceneEl.systems['mindar-image-system']) {
+        sceneEl.systems['mindar-image-system'].stop();
+      }
+      document.getElementById('ar-camera-mode').classList.add('hidden');
+      initQuizMode(mission);
+    });
+  }
+
+  // FUNGSI FASE 2 (KUIS) & FASE 3 (PENGUATAN KONSEP)
+  function initQuizMode(mission) {
+    document.getElementById('quiz-mode').classList.remove('hidden');
+    document.getElementById('app-day-badge').textContent = `${mission.hariKe} • ${mission.hari.toUpperCase()}`;
+    document.getElementById('app-mission-title').textContent = mission.judul;
+    document.getElementById('app-quiz-question').textContent = mission.tanya;
+    document.getElementById('app-concept-text').textContent = mission.konsep;
+
+    const optionsContainer = document.getElementById('quiz-options-container');
+    const options = [
+      { key: 'A', text: mission.opsiA },
+      { key: 'B', text: mission.opsiB },
+      { key: 'C', text: mission.opsiC }
+    ];
+
+    let quizAnswered = false;
+
+    options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.innerHTML = `<span class="option-letter">${opt.key}</span><span>${opt.text}</span>`;
+
+      btn.addEventListener('click', () => {
+        if (quizAnswered) return;
+        quizAnswered = true;
+
+        const isCorrect = (opt.key === mission.benar);
+        const feedbackEl = document.getElementById('quiz-feedback');
+        feedbackEl.classList.remove('hidden');
+
+        if (isCorrect) {
+          btn.classList.add('correct');
+          feedbackEl.className = 'feedback-box correct';
+          feedbackEl.innerHTML = `<strong><i class="ph-fill ph-check-circle"></i> Jawaban Tepat!</strong><br>${mission.alasan}`;
+        } else {
+          btn.classList.add('wrong');
+          Array.from(optionsContainer.children).forEach((child, idx) => {
+            if (options[idx].key === mission.benar) child.classList.add('correct');
+          });
+          feedbackEl.className = 'feedback-box wrong';
+          feedbackEl.innerHTML = `<strong><i class="ph-fill ph-x-circle"></i> Kurang Tepat!</strong><br>Jawaban yang benar adalah <strong>${mission.benar}</strong>. ${mission.alasan}`;
+        }
+
+        document.getElementById('btn-to-phase3').classList.remove('hidden');
+      });
+
+      optionsContainer.appendChild(btn);
+    });
+
+    document.getElementById('btn-to-phase3').addEventListener('click', () => {
+      document.getElementById('phase-2').classList.add('hidden');
+      document.getElementById('phase-3').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+</script>
+</body>
+</html>
